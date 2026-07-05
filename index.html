@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バグレポート テンプレート ビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif; }
+  .tab-active { border-bottom: 2px solid #6366f1; color: #6366f1; font-weight: 600; }
+  .severity-badge-critical { background:#fef2f2; color:#dc2626; }
+  .severity-badge-high { background:#fff7ed; color:#ea580c; }
+  .severity-badge-medium { background:#fefce8; color:#ca8a04; }
+  .severity-badge-low { background:#f0fdf4; color:#16a34a; }
+  pre { white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<header class="bg-white shadow-sm sticky top-0 z-20">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🐛</span>
+      <h1 class="text-xl font-bold text-gray-800">バグレポート テンプレート ビルダー</h1>
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-save" class="px-3 py-1.5 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 transition" aria-label="レポートを保存">💾 保存</button>
+      <button id="btn-new" class="px-3 py-1.5 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 transition" aria-label="新規作成">＋ 新規</button>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-7xl mx-auto px-4 py-4 flex gap-4">
+  <!-- Left: Form -->
+  <div class="flex-1 space-y-4">
+
+    <!-- Template variant selector -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+      <label class="block text-sm font-medium text-gray-700 mb-2">テンプレートバリアント</label>
+      <div class="flex gap-2" role="radiogroup" aria-label="テンプレートの種類">
+        <button class="variant-btn flex-1 py-2 rounded-lg text-sm font-medium border-2 border-indigo-500 bg-indigo-50 text-indigo-700" data-variant="github" aria-pressed="true">🐙 GitHub</button>
+        <button class="variant-btn flex-1 py-2 rounded-lg text-sm font-medium border-2 border-gray-200 text-gray-600 hover:border-gray-300" data-variant="jira" aria-pressed="false">🔵 Jira</button>
+        <button class="variant-btn flex-1 py-2 rounded-lg text-sm font-medium border-2 border-gray-200 text-gray-600 hover:border-gray-300" data-variant="linear" aria-pressed="false">📐 Linear</button>
+      </div>
+    </div>
+
+    <!-- Basic info -->
+    <div class="bg-white rounded-xl shadow-sm p-4 space-y-3">
+      <h2 class="text-sm font-bold text-gray-700">基本情報</h2>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="f-title">タイトル <span class="text-red-500">*</span></label>
+        <input id="f-title" type="text" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" placeholder="例: ログインボタンがモバイルで反応しない" oninput="updatePreview()">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="f-severity">重要度（深刻さ）</label>
+          <select id="f-severity" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" onchange="updatePreview(); calcSeverity()">
+            <option value="5">5 - Critical（致命的）</option>
+            <option value="4">4 - Major（重大）</option>
+            <option value="3" selected>3 - Moderate（中程度）</option>
+            <option value="2">2 - Minor（軽微）</option>
+            <option value="1">1 - Trivial（些細）</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="f-priority">優先度</label>
+          <select id="f-priority" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" onchange="updatePreview(); calcSeverity()">
+            <option value="High">High（高）</option>
+            <option value="Med" selected>Med（中）</option>
+            <option value="Low">Low（低）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Severity Score -->
+      <div id="severity-display" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 border">
+        <span class="text-xs text-gray-500">Severity スコア:</span>
+        <span id="severity-score" class="text-lg font-bold"></span>
+        <span id="severity-label" class="text-xs px-2 py-0.5 rounded-full font-medium"></span>
+      </div>
+    </div>
+
+    <!-- Environment -->
+    <div class="bg-white rounded-xl shadow-sm p-4 space-y-3">
+      <h2 class="text-sm font-bold text-gray-700">環境情報</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="f-os">OS</label>
+          <input id="f-os" type="text" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" placeholder="例: Windows 11" oninput="updatePreview()">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="f-browser">ブラウザ</label>
+          <input id="f-browser" type="text" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" placeholder="例: Chrome 126" oninput="updatePreview()">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="f-version">バージョン</label>
+          <input id="f-version" type="text" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" placeholder="例: v2.4.1" oninput="updatePreview()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Steps -->
+    <div class="bg-white rounded-xl shadow-sm p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-gray-700">再現手順</h2>
+        <button id="btn-add-step" class="text-xs text-indigo-600 hover:text-indigo-800" aria-label="手順を追加">＋ 追加</button>
+      </div>
+      <div id="steps-container" class="space-y-2"></div>
+    </div>
+
+    <!-- Expected / Actual -->
+    <div class="bg-white rounded-xl shadow-sm p-4 space-y-3">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="f-expected">期待する動作</label>
+        <textarea id="f-expected" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" placeholder="例: ログインボタンをタップするとホーム画面に遷移する" oninput="updatePreview()"></textarea>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="f-actual">実際の動作</label>
+        <textarea id="f-actual" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" placeholder="例: ボタンを押しても何も起こらない（コンソールエラーあり）" oninput="updatePreview()"></textarea>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+      <label class="block text-sm font-medium text-gray-700 mb-1" for="f-notes">追加メモ（任意）</label>
+      <textarea id="f-notes" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" placeholder="スクリーンショット URL、ログなど" oninput="updatePreview()"></textarea>
+    </div>
+  </div>
+
+  <!-- Right: Preview + Saved -->
+  <div class="w-96 space-y-4">
+    <!-- Preview -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-gray-700">Markdown プレビュー</h2>
+        <button id="btn-copy" class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 transition" aria-label="Markdownをクリップボードにコピー">📋 コピー</button>
+      </div>
+      <div class="bg-gray-50 rounded-lg p-3 max-h-[520px] overflow-y-auto">
+        <pre id="preview-output" class="text-xs text-gray-700 font-mono"></pre>
+      </div>
+    </div>
+
+    <!-- Saved reports -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+      <h2 class="text-sm font-bold text-gray-700 mb-3">💾 保存済みレポート</h2>
+      <div id="saved-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'bugreport_v2';
+let reports = [];
+let selectedVariant = 'github';
+let steps = [''];
+
+function loadData() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    if (d) reports = JSON.parse(d);
+  } catch(e) {}
+}
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+}
+
+// Step management
+function renderSteps() {
+  const container = document.getElementById('steps-container');
+  container.innerHTML = '';
+  steps.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex gap-2 items-center';
+    row.innerHTML = `
+      <span class="text-xs text-gray-400 w-5 text-right shrink-0">${i+1}.</span>
+      <input type="text" value="${s.replace(/"/g,'&quot;')}" class="flex-1 border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 step-input" placeholder="手順${i+1}を入力" data-idx="${i}" aria-label="手順${i+1}">
+      <button class="text-gray-400 hover:text-red-500 step-del text-sm" data-idx="${i}" aria-label="手順${i+1}を削除">✕</button>
+    `;
+    container.appendChild(row);
+  });
+  container.querySelectorAll('.step-input').forEach(inp => {
+    inp.addEventListener('input', (e) => { steps[parseInt(e.target.dataset.idx)] = e.target.value; updatePreview(); });
+  });
+  container.querySelectorAll('.step-del').forEach(btn => {
+    btn.addEventListener('click', (e) => { const i = parseInt(e.target.dataset.idx); if(steps.length > 1) { steps.splice(i, 1); renderSteps(); updatePreview(); } });
+  });
+}
+
+document.getElementById('btn-add-step').addEventListener('click', () => { steps.push(''); renderSteps(); updatePreview(); });
+
+// Severity score
+function calcSeverity() {
+  const sev = parseInt(document.getElementById('f-severity').value);
+  const pri = document.getElementById('f-priority').value;
+  const priMap = { High: 3, Med: 2, Low: 1 };
+  const score = sev * priMap[pri];
+  const scoreEl = document.getElementById('severity-score');
+  const labelEl = document.getElementById('severity-label');
+  scoreEl.textContent = score;
+
+  let cls, lbl;
+  if (score >= 12) { cls = 'severity-badge-critical'; lbl = 'Critical'; }
+  else if (score >= 8) { cls = 'severity-badge-high'; lbl = 'High'; }
+  else if (score >= 4) { cls = 'severity-badge-medium'; lbl = 'Medium'; }
+  else { cls = 'severity-badge-low'; lbl = 'Low'; }
+
+  labelEl.className = `text-xs px-2 py-0.5 rounded-full font-medium ${cls}`;
+  labelEl.textContent = lbl;
+}
+
+// Template builders
+function getFormData() {
+  return {
+    title: document.getElementById('f-title').value.trim() || '（タイトル未入力）',
+    severity: document.getElementById('f-severity').value,
+    severityLabel: document.getElementById('f-severity').options[document.getElementById('f-severity').selectedIndex].text,
+    priority: document.getElementById('f-priority').value,
+    os: document.getElementById('f-os').value.trim() || '-',
+    browser: document.getElementById('f-browser').value.trim() || '-',
+    version: document.getElementById('f-version').value.trim() || '-',
+    steps: steps.filter(s => s.trim()),
+    expected: document.getElementById('f-expected').value.trim() || '-',
+    actual: document.getElementById('f-actual').value.trim() || '-',
+    notes: document.getElementById('f-notes').value.trim(),
+    score: document.getElementById('severity-score').textContent,
+    scoreLabel: document.getElementById('severity-label').textContent,
+  };
+}
+
+function buildGithubTemplate(d) {
+  const stepsText = d.steps.length > 0 ? d.steps.map((s, i) => `${i+1}. ${s}`).join('\n') : '1. 手順を入力してください';
+  return `## バグ報告
+
+**タイトル:** ${d.title}
+
+### 概要
+<!-- バグの簡潔な説明 -->
+
+### 環境
+| 項目 | 値 |
+|------|-----|
+| OS | ${d.os} |
+| ブラウザ | ${d.browser} |
+| バージョン | ${d.version} |
+
+### 重要度・優先度
+- **重要度:** ${d.severityLabel}
+- **優先度:** ${d.priority}
+- **Severity スコア:** ${d.score} (${d.scoreLabel})
+
+### 再現手順
+
+${stepsText}
+
+### 期待する動作
+${d.expected}
+
+### 実際の動作
+${d.actual}
+${d.notes ? '\n### 追加情報\n' + d.notes : ''}
+### チェックリスト
+- [ ] 最新バージョンで確認済み
+- [ ] 既存のIssueを確認済み
+- [ ] スクリーンショット添付（必要な場合）`;
+}
+
+function buildJiraTemplate(d) {
+  const stepsText = d.steps.length > 0 ? d.steps.map((s, i) => `h3. ステップ ${i+1}\n${s}`).join('\n') : 'h3. ステップ 1\n手順を入力してください';
+  return `h2. バグレポート: ${d.title}
+
+h3. 環境情報
+|| OS || ${d.os} ||
+|| ブラウザ || ${d.browser} ||
+|| バージョン || ${d.version} ||
+
+h3. 優先度・重要度
+* 重要度: ${d.severityLabel}
+* 優先度: ${d.priority}
+* Severity スコア: ${d.score} (${d.scoreLabel})
+
+h2. 再現手順
+
+${stepsText}
+
+h2. 期待する動作
+${d.expected}
+
+h2. 実際の動作
+${d.actual}
+${d.notes ? '\nh2. 追加情報\n' + d.notes : ''}`;
+}
+
+function buildLinearTemplate(d) {
+  const stepsText = d.steps.length > 0 ? d.steps.map((s, i) => `- [ ] ${i+1}. ${s}`).join('\n') : '- [ ] 1. 手順を入力してください';
+  return `# ${d.title}
+
+**Priority:** ${d.priority} | **Severity:** ${d.severityLabel} | **Score:** ${d.score} (${d.scoreLabel})
+
+## Environment
+- OS: ${d.os}
+- Browser: ${d.browser}
+- Version: ${d.version}
+
+## Steps to Reproduce
+${stepsText}
+
+## Expected Behavior
+${d.expected}
+
+## Actual Behavior
+${d.actual}
+${d.notes ? '\n## Additional Context\n' + d.notes : ''}`;
+}
+
+function updatePreview() {
+  const d = getFormData();
+  let md = '';
+  if (selectedVariant === 'github') md = buildGithubTemplate(d);
+  else if (selectedVariant === 'jira') md = buildJiraTemplate(d);
+  else md = buildLinearTemplate(d);
+  document.getElementById('preview-output').textContent = md;
+}
+
+// Variant selector
+document.querySelectorAll('.variant-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedVariant = btn.dataset.variant;
+    document.querySelectorAll('.variant-btn').forEach(b => {
+      b.className = 'variant-btn flex-1 py-2 rounded-lg text-sm font-medium border-2 border-gray-200 text-gray-600 hover:border-gray-300';
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.className = 'variant-btn flex-1 py-2 rounded-lg text-sm font-medium border-2 border-indigo-500 bg-indigo-50 text-indigo-700';
+    btn.setAttribute('aria-pressed', 'true');
+    updatePreview();
+  });
+});
+
+// Copy
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  const text = document.getElementById('preview-output').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✅ コピー完了';
+    setTimeout(() => btn.textContent = '📋 コピー', 2000);
+  } catch(e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✅ コピー完了';
+    setTimeout(() => btn.textContent = '📋 コピー', 2000);
+  }
+});
+
+// Save report
+document.getElementById('btn-save').addEventListener('click', () => {
+  const d = getFormData();
+  if (d.title === '（タイトル未入力）') { alert('タイトルを入力してください'); return; }
+  const md = document.getElementById('preview-output').textContent;
+  reports.unshift({
+    id: Date.now(),
+    title: d.title,
+    severity: d.severityLabel,
+    priority: d.priority,
+    score: d.score,
+    scoreLabel: d.scoreLabel,
+    variant: selectedVariant,
+    markdown: md,
+    savedAt: new Date().toLocaleString('ja-JP'),
+  });
+  saveData();
+  renderSaved();
+  const btn = document.getElementById('btn-save');
+  btn.textContent = '✅ 保存完了';
+  setTimeout(() => btn.textContent = '💾 保存', 2000);
+});
+
+// New
+document.getElementById('btn-new').addEventListener('click', () => {
+  if (!confirm('フォームをリセットしますか？')) return;
+  ['f-title','f-os','f-browser','f-version','f-expected','f-actual','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-severity').value = '3';
+  document.getElementById('f-priority').value = 'Med';
+  steps = [''];
+  renderSteps();
+  calcSeverity();
+  updatePreview();
+});
+
+function renderSaved() {
+  const list = document.getElementById('saved-list');
+  list.innerHTML = '';
+  if (reports.length === 0) {
+    list.innerHTML = '<p class="text-gray-400 text-xs">保存済みレポートがありません</p>';
+    return;
+  }
+  reports.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'bg-gray-50 rounded-lg p-2 border border-gray-100';
+    row.innerHTML = `
+      <div class="flex items-start justify-between gap-1">
+        <p class="text-xs font-medium text-gray-800 truncate flex-1">${r.title}</p>
+        <div class="flex gap-1 shrink-0">
+          <button class="text-xs text-indigo-600 hover:underline" data-idx="${i}" data-action="load">読込</button>
+          <button class="text-xs text-red-500 hover:underline" data-idx="${i}" data-action="del">削除</button>
+        </div>
+      </div>
+      <p class="text-xs text-gray-400 mt-0.5">${r.savedAt} | Score:${r.score}(${r.scoreLabel}) | ${r.variant}</p>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('button[data-action]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const idx = parseInt(e.target.dataset.idx);
+      if (e.target.dataset.action === 'del') {
+        if (confirm('削除しますか？')) { reports.splice(idx, 1); saveData(); renderSaved(); }
+      } else if (e.target.dataset.action === 'load') {
+        document.getElementById('preview-output').textContent = reports[idx].markdown;
+      }
+    });
+  });
+}
+
+loadData();
+renderSteps();
+calcSeverity();
+updatePreview();
+renderSaved();
+</script>
+</body>
+</html>
